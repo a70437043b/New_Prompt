@@ -101,8 +101,8 @@
                             </div>
                         </label>
                         <div class="flex flex-col gap-1 w-32 shrink-0">
-                            <button id="analyze-detailed" class="px-3 py-1.5 rounded-md text-[10px] font-bold bg-white/50 border border-indigo-200 text-slate-400" disabled>深度分析風格</button>
-                            <button id="analyze-concise" class="px-3 py-1.5 rounded-md text-[10px] font-bold bg-white/50 border border-indigo-200 text-slate-400" disabled>精簡分析核心</button>
+                            <button id="analyze-detailed" class="px-3 py-1.5 rounded-md text-[10px] font-bold bg-white/50 border border-indigo-200 text-slate-400 transition-colors" disabled>深度分析風格</button>
+                            <button id="analyze-concise" class="px-3 py-1.5 rounded-md text-[10px] font-bold bg-white/50 border border-indigo-200 text-slate-400 transition-colors" disabled>精簡分析核心</button>
                         </div>
                     </div>
                 </div>
@@ -143,10 +143,9 @@
     </div>
 </main>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+<script>
+// 初始化圖示
+lucide.createIcons();
 
 const INITIAL_CONFIG = {
     types: [
@@ -205,7 +204,7 @@ const INITIAL_CONFIG = {
         { id: 'ux', label: 'UX研究員', prompt: '體驗心理學家，透過受眾行為研究優化介面可用性，打造以人為本的高品質數位產品。' },
         { id: 'vmedia10', label: '影音投放策略', prompt: '廣告投放專家，制定精準的流量策略與測試方案，優化廣告表現並極大化投資回報。' },
         { id: 'cyber', label: '資安專家', prompt: '數位 world 防禦大師，精通加密技術與安全架構規劃，守護數位資產免受外部威脅。' },
-        { id: 'consult', label: '轉型顧問', prompt: '數位轉型專家，診斷企業營運痛點並提供優化對策，推動組織在數位時代的升級。' },
+        { id: 'consult', label: '轉型顧問', prompt: '數位轉型專家，診斷企業營運痛點並提供優化對策，推推動組織在數位時代的升級。' },
         { id: 'pr', label: '公關危機', prompt: '敏銳公關策略師，擅長塑造正面品牌形象並處理負面危機，全方位維護企業商譽。' },
         { id: 'fin-adv', label: '投資顧問', prompt: '資深理財顧問，評估全球市場趨勢與風險，為客戶提供結構化的資產配置專業建議。' },
         { id: 'quant', label: '量化交易', prompt: '金融數學大師，開發自動化交易策略與統計模型，在金融市場中尋求穩健獲利模式。' },
@@ -598,13 +597,6 @@ const INITIAL_CONFIG = {
     ]
 };
 
-const firebaseConfig = JSON.parse(__firebase_config);
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-
-let user = null;
 let title = '';
 let customNotes = '';
 let selections = { roles: [], infographic: null, type: null, structure: null, format: null, wordCount: null, visual_style: null, tone: null, audience: null, color: null, notes: [] };
@@ -615,6 +607,25 @@ const titleInput = document.getElementById('title-input');
 const customNotesInput = document.getElementById('custom-notes-input');
 const promptOutput = document.getElementById('prompt-output');
 const copyBtn = document.getElementById('copy-btn');
+const fileInput = document.getElementById('file-input');
+const fileDisplay = document.getElementById('file-display');
+const analyzeDetailed = document.getElementById('analyze-detailed');
+const analyzeConcise = document.getElementById('analyze-concise');
+
+// UI 檔案上傳模擬效果
+fileInput.addEventListener('change', (e) => {
+    if(e.target.files.length > 0) {
+        fileDisplay.innerHTML = `<i data-lucide="file-check" class="w-4 h-4 text-emerald-500"></i><span class="text-[10px] font-bold text-slate-700">${e.target.files[0].name}</span>`;
+        analyzeDetailed.disabled = false;
+        analyzeConcise.disabled = false;
+        analyzeDetailed.classList.replace('text-slate-400', 'text-indigo-600');
+        analyzeConcise.classList.replace('text-slate-400', 'text-indigo-600');
+        
+        analyzeDetailed.onclick = () => alert('這是靜態版本，深度分析需串接後端 AI API。');
+        analyzeConcise.onclick = () => alert('這是靜態版本，精簡分析需串接後端 AI API。');
+        lucide.createIcons();
+    }
+});
 
 const buildPrompt = () => {
     let p = "";
@@ -702,7 +713,7 @@ const renderSelections = () => {
                     const key = group.key.replace(/s$/, '');
                     selections[key] = selections[key]?.id === opt.id ? null : opt;
                 }
-                renderSelections(); buildPrompt(); saveToFirebase();
+                renderSelections(); buildPrompt(); saveToLocal();
             };
             grid.appendChild(btn);
         });
@@ -719,14 +730,14 @@ const renderSelections = () => {
     lucide.createIcons();
 };
 
-const saveToFirebase = async () => {
-    if (!user) return;
-    const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config');
-    await setDoc(docRef, { selections, title, customNotes }, { merge: true });
+// 改用 localStorage 儲存設定，不需要 Firebase
+const saveToLocal = () => {
+    const dataToSave = { selections, title, customNotes };
+    localStorage.setItem('frank_prompt_config', JSON.stringify(dataToSave));
 };
 
-titleInput.oninput = (e) => { title = e.target.value; buildPrompt(); saveToFirebase(); };
-customNotesInput.oninput = (e) => { customNotes = e.target.value; buildPrompt(); saveToFirebase(); };
+titleInput.oninput = (e) => { title = e.target.value; buildPrompt(); saveToLocal(); };
+customNotesInput.oninput = (e) => { customNotes = e.target.value; buildPrompt(); saveToLocal(); };
 
 copyBtn.onclick = () => {
     const text = promptOutput.textContent;
@@ -749,26 +760,32 @@ copyBtn.onclick = () => {
     document.body.removeChild(textArea);
 };
 
-document.getElementById('reset-all-btn').onclick = () => { if(confirm('確定要全部清除嗎？這會重新整理頁面。')) location.reload(); };
-document.getElementById('clear-selections-btn').onclick = () => {
-    selections = { roles: [], infographic: null, type: null, structure: null, format: null, wordCount: null, visual_style: null, tone: null, audience: null, color: null, notes: [] };
-    renderSelections(); buildPrompt(); saveToFirebase();
+document.getElementById('reset-all-btn').onclick = () => { 
+    if(confirm('確定要全部清除嗎？這會清除所有紀錄並重新整理頁面。')) {
+        localStorage.removeItem('frank_prompt_config');
+        location.reload(); 
+    }
 };
 
-const init = async () => {
-    await signInAnonymously(auth);
-    onAuthStateChanged(auth, async (u) => {
-        user = u; if (!user) return;
-        const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'config');
-        const snap = await getDoc(docRef);
-        if (snap.exists()) {
-            const data = snap.data();
+document.getElementById('clear-selections-btn').onclick = () => {
+    selections = { roles: [], infographic: null, type: null, structure: null, format: null, wordCount: null, visual_style: null, tone: null, audience: null, color: null, notes: [] };
+    renderSelections(); buildPrompt(); saveToLocal();
+};
+
+const init = () => {
+    // 嘗試從 localStorage 載入先前的設定
+    const savedData = localStorage.getItem('frank_prompt_config');
+    if (savedData) {
+        try {
+            const data = JSON.parse(savedData);
             if (data.selections) selections = data.selections;
             if (data.title) { title = data.title; titleInput.value = title; }
             if (data.customNotes) { customNotes = data.customNotes; customNotesInput.value = customNotes; }
+        } catch (e) {
+            console.error('載入設定失敗', e);
         }
-        renderSelections(); buildPrompt();
-    });
+    }
+    renderSelections(); buildPrompt();
 };
 init();
 
